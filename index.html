@@ -1,0 +1,115 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paani Time, Beebooo</title><meta name="theme-color" content="#5a4da6">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#5a4da6;color:#fff8e1;font-family:'Pixelify Sans',monospace;text-align:center}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
+main{max-width:640px;margin:auto;padding:20px 16px}
+h1{text-shadow:3px 3px #4b347a;margin:8px 0 20px}
+.row{display:flex;gap:24px;justify-content:center;align-items:center;flex-wrap:wrap}
+#jar{width:200px;image-rendering:pixelated}
+.box{background:#4b347a;border:4px solid #a986d6;box-shadow:6px 6px #3a2862;padding:14px}
+#time{font-size:52px}
+button{font:700 20px 'Pixelify Sans',monospace;cursor:pointer;background:#fff8e1;color:#4b347a;border:0;box-shadow:4px 4px #a986d6;padding:12px 18px;margin:8px 4px}
+button:active{transform:translate(4px,4px);box-shadow:none}
+button.small{font-size:15px;padding:8px 10px}
+input{width:64px;font:inherit;text-align:center}
+.due{animation:wiggle .5s steps(2) infinite}
+@keyframes wiggle{50%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.due{animation:none}}
+dialog{background:#4b347a;color:#fff8e1;border:6px solid #fff8e1;font:22px 'Pixelify Sans',monospace;max-width:90vw;text-align:center}
+textarea{width:100%;height:70px}
+</style></head><body>
+<canvas id="sky"></canvas>
+<main>
+<h1>Paani time, beebooo ✨</h1>
+<div class="row">
+  <div><canvas id="jar" width="40" height="52" role="img" aria-label="Water jar"></canvas><div id="count"></div></div>
+  <div class="box" id="card">
+    <div id="msg">next sip in</div><div id="time">--:--</div>
+    <button id="drink">drink waterr beebooo 💧</button>
+  </div>
+</div>
+<p><label>Glasses a day <input id="goal" type="number" min="1" max="20"></label>
+&nbsp; <label>Every <input id="mins" type="number" min="1" max="240"> min</label></p>
+<button class="small" id="notify">turn on reminders 🔔</button>
+<div id="setup" hidden><p>Copy this and send it to your jaanu-developer 💌</p><textarea id="sub" readonly></textarea></div>
+</main>
+<dialog id="done"><p>wahhh jaaanuu aaj completeee... ab aisee hi kal bhiii krnaa hehe... 🥹💜</p><button onclick="this.closest('dialog').close()">okiee</button></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toDateString();
+let s={goal:8,mins:60,n:0,day:today(),next:0,alerted:false};
+try{Object.assign(s,JSON.parse(localStorage.getItem('paani')))}catch{}
+const save=()=>{try{localStorage.setItem('paani',JSON.stringify(s))}catch{}};
+const reset=()=>{s.next=Date.now()+s.mins*60000;s.alerted=false};
+
+function jar(){
+  const c=$('jar').getContext('2d'),r=(col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+  c.clearRect(0,0,40,52);
+  r('#fff8e1',9,1,22,6);r('#a986d6',11,3,18,2);   // lid
+  r('#fff8e1',10,7,20,4);r('#fff8e1',4,11,32,40); // glass outline
+  r('#4b347a',12,7,16,6);r('#4b347a',6,13,28,36); // inside
+  const h=Math.round(36*Math.min(s.n/s.goal,1));
+  if(h){r('#7fd4f5',6,49-h,28,h);r('#c8f1ff',6,49-h,28,2);
+    if(h>9){r('#c8f1ff',12,45,2,2);r('#c8f1ff',27,52-h,2,2)}}
+  r('#ffffff',8,16,2,18);                           // shine
+  [[4,11],[34,11],[4,49],[34,49]].forEach(([x,y])=>c.clearRect(x,y,2,2));
+}
+function draw(){
+  jar();
+  $('count').textContent=`${s.n} / ${s.goal} glasses`;
+  const full=s.n>=s.goal,due=!full&&Date.now()>=s.next;
+  const t=Math.max(0,Math.ceil((s.next-Date.now())/1000));
+  $('time').textContent=full?'yayy':`${String(t/60|0).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
+  $('msg').textContent=full?'jar is full!':due?'paani piyo na 🥺':'next sip in';
+  $('card').classList.toggle('due',due);
+}
+async function alertHer(){
+  navigator.vibrate?.([200,100,200]);
+  if(window.Notification?.permission==='granted'){
+    const reg=await navigator.serviceWorker.ready;
+    reg.showNotification('drink waterr beebooo 💧',{body:'your jar is waiting hehe',icon:'icon-192.png',tag:'paani',renotify:true,vibrate:[200,100,200]});
+  }
+}
+function tick(){
+  if(s.day!==today()){s.day=today();s.n=0;reset();save()}
+  if(s.n<s.goal&&Date.now()>=s.next&&!s.alerted){s.alerted=true;save();alertHer()}
+  draw();
+}
+$('drink').onclick=()=>{
+  if(s.n>=s.goal)return $('done').showModal();
+  s.n++;reset();save();draw();navigator.vibrate?.(60);
+  if(s.n>=s.goal)$('done').showModal();
+};
+for(const k of ['goal','mins']){
+  $(k).value=s[k];
+  $(k).onchange=e=>{s[k]=Math.max(1,+e.target.value||s[k]);e.target.value=s[k];if(k==='mins')reset();save();draw()};
+}
+$('notify').onclick=async()=>{
+  try{
+    if(await Notification.requestPermission()!=='granted')throw new Error('please allow notifications in browser settings');
+    const reg=await navigator.serviceWorker.ready;
+    const {key}=await (await fetch('/api/remind')).json();
+    if(!key)throw new Error('server keys are not set up yet');
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+    $('sub').value=JSON.stringify(sub);$('setup').hidden=false;$('sub').select();
+    navigator.clipboard?.writeText($('sub').value).catch(()=>{});
+  }catch(e){alert('Reminders not on: '+e.message+' (on iPhone, first Add to Home Screen)')}
+};
+function sky(){
+  const c=$('sky'),x=c.getContext('2d'),w=c.width=Math.ceil(innerWidth/6),h=c.height=Math.ceil(innerHeight/6);
+  const r=(col,a,b,d,e)=>{x.fillStyle=col;x.fillRect(a|0,b|0,d,e)};
+  for(let i=0;i<w*h/350;i++)r('#fff8e1',(i*73)%w,(i*151+i*i*7)%h,1,1);
+  [[.2,.3],[.8,.55],[.5,.08],[.1,.75]].forEach(([a,b])=>{r('#fff8e1',a*w-3,b*h,7,1);r('#fff8e1',a*w,b*h-3,1,7)});
+  [[.02,.12],[.68,.2],[.05,.9],[.6,.82]].forEach(([a,b])=>{const X=a*w,Y=b*h;
+    r('#a986d6',X+12,Y-10,14,5);r('#a986d6',X+6,Y-5,28,5);r('#9678cc',X,Y,42,5);r('#7d6bbd',X+5,Y+5,30,3)});
+}
+onresize=sky;sky();
+if(!s.next)reset();
+navigator.serviceWorker?.register('sw.js');
+tick();setInterval(tick,1000);
+</script></body></html>
